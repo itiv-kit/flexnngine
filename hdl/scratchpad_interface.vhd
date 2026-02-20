@@ -38,7 +38,7 @@ entity scratchpad_interface is
         i_start  : in    std_logic;
         i_params : in    parameters_t;
         o_enable : out   std_logic;
-        o_status : out   status_info_spadif_t;
+        o_status : out   status_info_spadif_t; -- caution, mixed clk / clk_sp domain!
 
         -- Data to and from Address generator
         i_address_iact : in    array_t(0 to size_rows - 1)(mem_addr_width - 1 downto 0);
@@ -61,7 +61,7 @@ entity scratchpad_interface is
         o_req_addr_psum     : out   std_logic_vector(size_x - 1 downto 0);
         o_all_psum_finished : out   std_logic;
 
-        -- Addresses to Scratchpad
+        -- Addresses to Scratchpad (clk_sp domain)
         o_address       : out   std_logic_vector(mem_addr_width - 1 downto 0);
         o_address_valid : out   std_logic;
 
@@ -69,7 +69,7 @@ entity scratchpad_interface is
         o_addr_psum     : out   std_logic_vector(mem_addr_width - 1 downto 0);
         o_data_psum     : out   std_logic_vector(mem_data_width - 1 downto 0);
 
-        -- Data from Scratchpad
+        -- Data from Scratchpad (clk_sp domain)
         i_data       : in    std_logic_vector(mem_data_width - 1 downto 0);
         i_data_valid : in    std_logic;
 
@@ -196,8 +196,14 @@ architecture rtl of scratchpad_interface is
     signal w_psum_out     : array_t(0 to size_x - 1)(c_psum_fifo_width - 1 downto 0);
     signal w_data_psum    : std_logic_vector(c_psum_fifo_width - 1 downto 0);
 
+    signal r_all_empty_iact_address_f      : std_logic;
+    signal r_all_empty_wght_address_f      : std_logic;
+    signal w_all_empty_iact_address_f_sync : std_logic;
+    signal w_all_empty_wght_address_f_sync : std_logic;
+
     signal r_done_iact_pipe, r_done_wght_pipe : std_logic_vector(6 downto 0); -- >= number of sync stages in iact/wght dc_fifo
     signal r_done_iact,      r_done_wght      : std_logic;
+    signal r_done_iact_sp,   r_done_wght_sp   : std_logic;
 
     signal r_start_delay : std_logic;
     signal r_start_sp    : std_logic;
@@ -251,6 +257,25 @@ begin
 
     end process p_enable;
 
+    r_all_empty_iact_address_f <= and w_empty_iact_address_f(size_rows - 1 downto size_y - 1) when rising_edge(clk_sp);
+    r_all_empty_wght_address_f <= and w_empty_wght_address_f when rising_edge(clk_sp);
+
+    sync_r_all_empty_iact_address_f : entity accel.bit_sync
+        port map (
+            clk     => clk,
+            rst     => '0',
+            bit_in  => r_all_empty_iact_address_f,
+            bit_out => w_all_empty_iact_address_f_sync
+        );
+
+    sync_r_all_empty_wght_address_f : entity accel.bit_sync
+        port map (
+            clk     => clk,
+            rst     => '0',
+            bit_in  => r_all_empty_wght_address_f,
+            bit_out => w_all_empty_wght_address_f_sync
+        );
+
     -- generate "done" signals for iact and wght by checking whether
     -- 1) address generator has finished, 2) address fifos are drained, 3) data fifos are drained
     -- and all conditions are valid over multiple cycles to compensate for CDC delay in dc_fifo
@@ -266,7 +291,7 @@ begin
             r_done_wght_pipe <= (others => '0');
         else
             if not r_done_iact then
-                if i_addr_iact_done and (and w_empty_iact_address_f(size_rows - 1 downto size_y - 1)) and (and w_empty_iact_f(size_rows - 1 downto size_y - 1)) then
+                if i_addr_iact_done and w_all_empty_iact_address_f_sync and (and w_empty_iact_f(size_rows - 1 downto size_y - 1)) then
                     r_done_iact_pipe(0) <= '1';
                 else
                     r_done_iact_pipe(0) <= '0';
@@ -274,7 +299,7 @@ begin
             end if;
 
             if not r_done_wght then
-                if i_addr_wght_done and (and w_empty_wght_address_f) and (and w_empty_wght_f) then
+                if i_addr_wght_done and w_all_empty_wght_address_f_sync and (and w_empty_wght_f) then_sync
                     r_done_wght_pipe(0) <= '1';
                 else
                     r_done_wght_pipe(0) <= '0';
@@ -368,8 +393,24 @@ begin
     r_gnt_load_idx_d <= w_gnt_load_idx when rising_edge(clk_sp);
     r_gnt_psum_idx_d <= w_gnt_psum_idx when rising_edge(clk_sp);
 
-    w_arb_req_iact <= (others => '0') when r_start_sp = '0' or r_done_iact = '1' else not w_almost_full_iact_f;
-    w_arb_req_wght <= (others => '0') when r_start_sp = '0' or r_done_wght = '1' else not w_almost_full_wght_f;
+    sync_r_done_iact : entity accel.bit_sync
+        port map (
+            clk     => clk_sp,
+            rst     => '0',
+            bit_in  => r_done_iact,
+            bit_out => r_done_iact_sp
+        );
+
+    sync_r_done_wght : entity accel.bit_sync
+        port map (
+            clk     => clk_sp,
+            rst     => '0',
+            bit_in  => r_done_wght,
+            bit_out => r_done_wght_sp
+        );
+
+    w_arb_req_iact <= (others => '0') when r_start_sp = '0' or r_done_iact_sp = '1' else not w_almost_full_iact_f;
+    w_arb_req_wght <= (others => '0') when r_start_sp = '0' or r_done_wght_sp = '1' else not w_almost_full_wght_f;
     w_arb_req_psum <= (others => '0') when r_start_sp = '0' else not w_empty_psum_f;
 
     o_fifo_iact_address_full <= or w_full_iact_address_f;
@@ -751,7 +792,7 @@ begin
     p_gen_psum_finished : process is
     begin
 
-        wait until rising_edge(clk);
+        wait until rising_edge(clk_sp);
         r_psum_empty_pipe(0)                           <= and w_empty_psum_f;
         r_psum_empty_pipe(1 to r_psum_empty_pipe'high) <= r_psum_empty_pipe(0 to r_psum_empty_pipe'high - 1);
         r_all_psum_empty                               <= and r_psum_empty_pipe;
