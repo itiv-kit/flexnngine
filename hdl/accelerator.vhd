@@ -39,7 +39,8 @@ entity accelerator is
         clk  : in    std_logic;
         rstn : in    std_logic;
 
-        clk_sp : in    std_logic;
+        clk_sp  : in    std_logic;
+        rstn_sp : in    std_logic;
 
         i_start  : in    std_logic;
         o_done   : out   std_logic;
@@ -121,8 +122,7 @@ architecture rtl of accelerator is
     signal w_write_adr_psum      : std_logic_vector(mem_addr_width - 1 downto 0);
     signal w_write_suppress_psum : std_logic_vector(size_x - 1 downto 0);
 
-    signal w_control_init_done    : std_logic;
-    signal w_control_init_done_sp : std_logic;
+    signal w_control_init_done : std_logic;
 
     signal w_enable    : std_logic;
     signal w_enable_if : std_logic;
@@ -295,8 +295,7 @@ begin
             init_files_dir   => g_files_dir
         )
         port map (
-            clk  => clk_sp,
-            rstn => rstn,
+            clk => clk_sp,
             -- internal access (data load)
             read_adr   => w_read_adr,
             read_en    => w_read_en,
@@ -334,6 +333,7 @@ begin
             clk                      => clk,
             rstn                     => rstn,
             clk_sp                   => clk_sp,
+            rstn_sp                  => rstn_sp,
             i_start                  => w_control_init_done,
             i_params                 => i_params,
             o_enable                 => w_enable_if,
@@ -370,14 +370,6 @@ begin
             i_psums_last             => w_psums_last,
             i_psums_halfword         => w_psums_halfword,
             i_pause_iact             => w_pause_iact
-        );
-
-    sync_init_done : entity accel.bit_sync
-        port map (
-            clk     => clk_sp,
-            rst     => '0',
-            bit_in  => w_control_init_done,
-            bit_out => w_control_init_done_sp
         );
 
     -- construct the o_status record

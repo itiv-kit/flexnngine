@@ -30,8 +30,7 @@ entity spad_reshape is
         file_prefix : string  := "_mem_col"
     );
     port (
-        clk  : in    std_logic;
-        rstn : in    std_logic;
+        clk : in    std_logic;
 
         -- "standard" interface for non-reshaped data I/O
         std_en   : in    std_logic;
@@ -106,17 +105,12 @@ begin
 
         wait until rising_edge(clk);
 
-        if rstn = '0' then
-            r_std_addr_delay <= (others => '0');
-            r_rsh_addr_delay <= (others => '0');
-        else
-            if std_en and not (or std_wen) then
-                r_std_addr_delay <= std_addr;
-            end if;
+        if std_en and not (or std_wen) then
+            r_std_addr_delay <= std_addr;
+        end if;
 
-            if rsh_en then
-                r_rsh_addr_delay <= rsh_addr;
-            end if;
+        if rsh_en then
+            r_rsh_addr_delay <= rsh_addr;
         end if;
 
     end process addr_delay;

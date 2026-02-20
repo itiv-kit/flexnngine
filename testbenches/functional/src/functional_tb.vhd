@@ -85,9 +85,10 @@ architecture imp of functional_tb is
     constant mem_col_idx_width : positive := positive(ceil(log2(real(mem_word_count))));
     constant addr_width_iact   : positive := positive(ceil(log2(real(line_length_iact))));
 
-    signal clk    : std_logic := '0';
-    signal clk_sp : std_logic := '0';
-    signal rstn   : std_logic := '0';
+    signal clk     : std_logic := '0';
+    signal clk_sp  : std_logic := '0';
+    signal rstn    : std_logic := '0';
+    signal rstn_sp : std_logic := '0';
 
     signal start       : std_logic;
     signal done        : std_logic;
@@ -212,6 +213,7 @@ begin
             clk      => clk,
             rstn     => rstn,
             clk_sp   => clk_sp,
+            rstn_sp  => rstn_sp,
             i_start  => start,
             o_done   => done,
             i_params => params,
@@ -227,10 +229,13 @@ begin
     rstn_gen : process is
     begin
 
-        rstn  <= '0';
-        start <= '0';
+        rstn    <= '0';
+        rstn_sp <= '0';
+        start   <= '0';
 
         wait for 100 ns;
+        wait until rising_edge(clk_sp);
+        rstn_sp <= '1';
         wait until rising_edge(clk);
         rstn <= '1';
 

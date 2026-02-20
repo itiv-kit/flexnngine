@@ -85,10 +85,10 @@ architecture arch_imp of acc_axi_top is
 
   constant mem_addr_width : integer := mem_addr_width_bytes - integer(ceil(log2(real(mem_word_count))));
 
-  signal w_axi_rst,   w_axi_rstn  : std_logic;
-  signal w_acc_rstn               : std_logic;
-  signal w_axi_start, w_acc_start : std_logic;
-  signal w_axi_done,  w_acc_done  : std_logic;
+  signal w_axi_rst,   w_axi_rstn    : std_logic;
+  signal w_acc_rstn,  w_acc_rstn_sp : std_logic;
+  signal w_axi_start, w_acc_start   : std_logic;
+  signal w_axi_done,  w_acc_done    : std_logic;
 
   signal w_params, r_params : parameters_t;
   signal w_status, r_status : status_info_t;
@@ -191,6 +191,7 @@ begin
     rstn => w_acc_rstn,
 
     clk_sp => clk_sp,
+    rstn_sp => w_acc_rstn_sp,
 
     i_start  => w_acc_start,
     o_done   => w_acc_done,
@@ -207,9 +208,10 @@ begin
   g_cdc : if axi_acc_cdc generate
   begin
 
-    inst_sync_rst   : entity accel.bit_sync generic map (stages => 8) port map (clk, '0', w_axi_rstn,  w_acc_rstn);
-    inst_sync_start : entity accel.bit_sync generic map (stages => 4) port map (clk, '0', w_axi_start, w_acc_start);
-    inst_sync_done  : entity accel.bit_sync generic map (stages => 4) port map (s00_axi_aclk, '0', w_acc_done, w_axi_done);
+    inst_sync_rst    : entity accel.bit_sync generic map (stages => 8) port map (clk, '0', w_axi_rstn, w_acc_rstn);
+    inst_sync_rst_sp : entity accel.bit_sync generic map (stages => 8) port map (clk_sp, '0', w_axi_rstn, w_acc_rstn_sp);
+    inst_sync_start  : entity accel.bit_sync generic map (stages => 4) port map (clk, '0', w_axi_start, w_acc_start);
+    inst_sync_done   : entity accel.bit_sync generic map (stages => 4) port map (s00_axi_aclk, '0', w_acc_done, w_axi_done);
 
   end generate;
 
@@ -217,6 +219,7 @@ begin
   begin
 
     w_acc_rstn <= w_axi_rstn;
+    w_acc_rstn_sp <= w_axi_rstn;
     w_acc_start <= w_axi_start;
     w_axi_done <= w_acc_done;
 

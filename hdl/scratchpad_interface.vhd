@@ -33,7 +33,8 @@ entity scratchpad_interface is
         clk  : in    std_logic;
         rstn : in    std_logic;
 
-        clk_sp : in    std_logic;
+        clk_sp  : in    std_logic;
+        rstn_sp : in    std_logic;
 
         i_start  : in    std_logic;
         i_params : in    parameters_t;
@@ -118,7 +119,8 @@ architecture rtl of scratchpad_interface is
     signal w_valid_load_address_f : array_t(0 to load_channels - 1)(0 downto 0);
     signal r_sel_load_fifo        : std_logic_vector(addr_width_load - 1 downto 0);
 
-    signal w_rst : std_logic;
+    -- vsg_disable_next_line signal_012
+    signal w_rst, w_rst_sp : std_logic;
 
     signal w_demux_iact_out_valid : array_t(0 to size_rows - 1)(0 downto 0);
     signal w_demux_wght_out_valid : array_t(0 to size_y - 1)(0 downto 0);
@@ -216,9 +218,10 @@ architecture rtl of scratchpad_interface is
 
 begin
 
-    w_rst <= not rstn;
+    w_rst    <= not rstn;
+    w_rst_sp <= not rstn_sp;
 
-    -- Delay i_pause_iact signal for to propagate through array
+    -- Delay i_pause_iact signal to propagate through array
     r_pause_iact(size_rows - 1 downto 0) <= r_pause_iact(size_rows - 2 downto size_y - 1) & i_pause_iact & (size_y - 2 downto 0 => '0') when rising_edge(clk);
 
     -- Create enable signal for PEs. Enable if first values in buffer (r_preload_fifos_done) and one of three conditions fulfilled:
@@ -263,7 +266,7 @@ begin
     sync_r_all_empty_iact_address_f : entity accel.bit_sync
         port map (
             clk     => clk,
-            rst     => '0',
+            rst     => w_rst,
             bit_in  => r_all_empty_iact_address_f,
             bit_out => w_all_empty_iact_address_f_sync
         );
@@ -271,7 +274,7 @@ begin
     sync_r_all_empty_wght_address_f : entity accel.bit_sync
         port map (
             clk     => clk,
-            rst     => '0',
+            rst     => w_rst,
             bit_in  => r_all_empty_wght_address_f,
             bit_out => w_all_empty_wght_address_f_sync
         );
@@ -299,7 +302,7 @@ begin
             end if;
 
             if not r_done_wght then
-                if i_addr_wght_done and w_all_empty_wght_address_f_sync and (and w_empty_wght_f) then_sync
+                if i_addr_wght_done and w_all_empty_wght_address_f_sync and (and w_empty_wght_f) then
                     r_done_wght_pipe(0) <= '1';
                 else
                     r_done_wght_pipe(0) <= '0';
@@ -396,7 +399,7 @@ begin
     sync_r_done_iact : entity accel.bit_sync
         port map (
             clk     => clk_sp,
-            rst     => '0',
+            rst     => w_rst_sp,
             bit_in  => r_done_iact,
             bit_out => r_done_iact_sp
         );
@@ -404,7 +407,7 @@ begin
     sync_r_done_wght : entity accel.bit_sync
         port map (
             clk     => clk_sp,
-            rst     => '0',
+            rst     => w_rst_sp,
             bit_in  => r_done_wght,
             bit_out => r_done_wght_sp
         );
@@ -457,7 +460,7 @@ begin
         )
         port map (
             clk   => clk_sp,
-            rstn  => rstn,
+            rstn  => rstn_sp,
             i_req => w_arb_req_load,
             o_gnt => w_gnt_load
         );
@@ -751,7 +754,7 @@ begin
     sync_init_done : entity accel.bit_sync
         port map (
             clk     => clk_sp,
-            rst     => '0',
+            rst     => w_rst_sp,
             bit_in  => i_start,
             bit_out => r_start_sp
         );
@@ -774,7 +777,7 @@ begin
         )
         port map (
             clk   => clk_sp,
-            rstn  => rstn,
+            rstn  => rstn_sp,
             i_req => w_arb_req_psum,
             o_gnt => w_gnt_psum
         );
